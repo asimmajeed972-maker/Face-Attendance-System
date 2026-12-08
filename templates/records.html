@@ -1,0 +1,210 @@
+{% extends "base.html" %}
+
+{% block title %}Attendance Records | Face Recognition Attendance{% endblock %}
+{% block page_title %}Attendance Records{% endblock %}
+
+{% block content %}
+<!-- Filter & Export Bar -->
+<div class="card-clean mb-4">
+    <div class="card-body p-4">
+        <form method="GET" action="{{ url_for('records_page') }}" id="recordsFilterForm" class="row g-3 align-items-end">
+            <div class="col-12 col-md-4">
+                <label for="searchInput" class="form-label small fw-semibold text-muted">Search by Student ID or Name</label>
+                <div class="input-group">
+                    <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                    <input type="text"
+                           class="form-control"
+                           id="searchInput"
+                           name="q"
+                           value="{{ search }}"
+                           placeholder="e.g. 101 or Asim">
+                </div>
+            </div>
+
+            <div class="col-12 col-sm-6 col-md-2">
+                <label for="modeSelect" class="form-label small fw-semibold text-muted">View Mode</label>
+                <select class="form-select" id="modeSelect" name="mode">
+                    <option value="all" {% if mode == 'all' %}selected{% endif %}>All Records</option>
+                    <option value="daily" {% if mode == 'daily' %}selected{% endif %}>Daily Attendance</option>
+                    <option value="monthly" {% if mode == 'monthly' %}selected{% endif %}>Monthly Attendance</option>
+                </select>
+            </div>
+
+            <div class="col-12 col-sm-6 col-md-2 {% if mode == 'monthly' %}d-none{% endif %}" id="dateFilterGroup">
+                <label for="dateInput" class="form-label small fw-semibold text-muted">Filter by Date</label>
+                <input type="date"
+                       class="form-control"
+                       id="dateInput"
+                       name="date"
+                       value="{{ date_filter }}">
+            </div>
+
+            <div class="col-12 col-sm-6 col-md-2 {% if mode != 'monthly' %}d-none{% endif %}" id="monthFilterGroup">
+                <label for="monthInput" class="form-label small fw-semibold text-muted">Select Month</label>
+                <input type="month"
+                       class="form-control"
+                       id="monthInput"
+                       name="month"
+                       value="{{ month_filter or current_month }}">
+            </div>
+
+            <div class="col-12 col-md-4 d-flex flex-wrap gap-2 justify-content-md-end">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-funnel me-1"></i>Apply
+                </button>
+                <a href="{{ url_for('records_page') }}" class="btn btn-outline-secondary">
+                    Reset
+                </a>
+                <a href="{{ url_for('export_records_csv', q=search, mode=mode, date=date_filter, month=month_filter) }}"
+                   class="btn btn-success">
+                    <i class="bi bi-download me-1"></i>Export CSV
+                </a>
+            </div>
+        </form>
+
+        <!-- Quick Mode Tabs -->
+        <div class="d-flex flex-wrap gap-2 mt-3 pt-3 border-top">
+            <a href="{{ url_for('records_page', q=search, mode='all') }}"
+               class="btn btn-sm {% if mode == 'all' %}btn-navy{% else %}btn-outline-secondary{% endif %}">
+                All Records
+            </a>
+            <a href="{{ url_for('records_page', q=search, mode='daily', date=today_date) }}"
+               class="btn btn-sm {% if mode == 'daily' %}btn-navy{% else %}btn-outline-secondary{% endif %}">
+                Daily Attendance ({{ today_date }})
+            </a>
+            <a href="{{ url_for('records_page', q=search, mode='monthly', month=current_month) }}"
+               class="btn btn-sm {% if mode == 'monthly' %}btn-navy{% else %}btn-outline-secondary{% endif %}">
+                Monthly Attendance ({{ current_month }})
+            </a>
+        </div>
+    </div>
+</div>
+
+{% if mode == 'monthly' %}
+<!-- Monthly Attendance Summary -->
+<div class="card-clean mb-4">
+    <div class="card-header bg-white border-bottom py-3 px-4 d-flex justify-content-between align-items-center">
+        <div>
+            <h2 class="h6 fw-bold mb-0">Monthly Attendance Summary ({{ month_filter }})</h2>
+            <small class="text-muted">Total days present per registered student</small>
+        </div>
+    </div>
+    <div class="card-body p-0">
+        {% if monthly_summary %}
+        <div class="table-responsive">
+            <table class="table table-hover table-modern mb-0">
+                <thead>
+                    <tr>
+                        <th>Student ID</th>
+                        <th>Student Name</th>
+                        <th>Department</th>
+                        <th>Semester</th>
+                        <th>Days Present</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in monthly_summary %}
+                    <tr>
+                        <td class="fw-semibold">{{ item.student_id }}</td>
+                        <td>{{ item.name }}</td>
+                        <td>{{ item.department or '-' }}</td>
+                        <td>{{ item.semester or '-' }}</td>
+                        <td>
+                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3">
+                                {{ item.days_present }} day{{ '' if item.days_present == 1 else 's' }}
+                            </span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="p-4 text-center text-muted">No student summary available for this filter.</div>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+
+<!-- Detailed Attendance Records Table -->
+<div class="card-clean">
+    <div class="card-header bg-white border-bottom py-3 px-4 d-flex justify-content-between align-items-center">
+        <div>
+            <h2 class="h6 fw-bold mb-0">Attendance Log</h2>
+            <small class="text-muted">Showing {{ records|length }} record{{ '' if records|length == 1 else 's' }}</small>
+        </div>
+    </div>
+    <div class="card-body p-0">
+        {% if records %}
+        <div class="table-responsive">
+            <table class="table table-hover table-modern mb-0">
+                <thead>
+                    <tr>
+                        <th>Student ID</th>
+                        <th>Student Name</th>
+                        <th>Date</th>
+                        <th>Time</th>
+                        <th>Attendance Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in records %}
+                    <tr>
+                        <td class="fw-semibold">{{ row.student_id }}</td>
+                        <td>{{ row.name }}</td>
+                        <td>{{ row.attendance_date }}</td>
+                        <td>{{ row.attendance_time }}</td>
+                        <td>
+                            <span class="badge bg-success-subtle text-success border border-success-subtle">
+                                <i class="bi bi-check-circle-fill me-1"></i>{{ row.status }}
+                            </span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-5 px-3 text-muted">
+            <i class="bi bi-clipboard-x fs-1 d-block mb-2 opacity-50"></i>
+            <p class="mb-0">No attendance records match the selected filters.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    (function () {
+        const modeSelect = document.getElementById("modeSelect");
+        const dateGroup = document.getElementById("dateFilterGroup");
+        const monthGroup = document.getElementById("monthFilterGroup");
+        const dateInput = document.getElementById("dateInput");
+        const monthInput = document.getElementById("monthInput");
+
+        function syncModeFields() {
+            const mode = modeSelect.value;
+            if (mode === "monthly") {
+                dateGroup.classList.add("d-none");
+                monthGroup.classList.remove("d-none");
+                dateInput.value = "";
+            } else {
+                dateGroup.classList.remove("d-none");
+                monthGroup.classList.add("d-none");
+                if (mode === "all") {
+                    monthInput.value = "";
+                }
+            }
+        }
+
+        modeSelect.addEventListener("change", syncModeFields);
+        dateInput.addEventListener("change", () => {
+            if (dateInput.value) {
+                modeSelect.value = "daily";
+                syncModeFields();
+            }
+        });
+    })();
+</script>
+{% endblock %}

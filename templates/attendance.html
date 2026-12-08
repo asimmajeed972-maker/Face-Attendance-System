@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+
+{% block title %}Mark Attendance | Face Recognition Attendance{% endblock %}
+{% block page_title %}Mark Attendance{% endblock %}
+
+{% block content %}
+{% if model_missing %}
+<div class="alert alert-warning border shadow-sm d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4" role="alert">
+    <div>
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>
+        <strong>Face Model Not Found:</strong> No trained LBPH face recognition model is available yet. Please register at least one student first.
+    </div>
+    <a href="{{ url_for('register_page') }}" class="btn btn-sm btn-warning fw-semibold">
+        <i class="bi bi-person-plus-fill me-1"></i>Register Student
+    </a>
+</div>
+{% endif %}
+
+<div class="row g-4">
+    <!-- Left Column: Live Webcam Recognition -->
+    <div class="col-12 col-lg-7">
+        <div class="card-clean h-100">
+            <div class="card-header bg-white border-bottom py-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                    <h2 class="h6 fw-bold mb-0">Live Face Recognition</h2>
+                    <small class="text-muted">Registered students are recognized automatically and marked once per day.</small>
+                </div>
+                <button type="button" id="toggleAttendanceCameraBtn" class="btn btn-sm btn-navy">
+                    <i class="bi bi-camera-video me-1"></i>Start Camera
+                </button>
+            </div>
+
+            <div class="card-body p-4">
+                <div id="attendanceAlert" class="alert d-none mb-3" role="alert"></div>
+
+                <div class="camera-stage mb-3">
+                    <video id="attendanceVideo" autoplay playsinline muted></video>
+                    <canvas id="attendanceOverlay"></canvas>
+                    <div id="attendanceCameraPlaceholder" class="camera-placeholder">
+                        <i class="bi bi-camera-video fs-1 mb-2 text-primary"></i>
+                        <div class="fw-semibold text-white mb-1">Starting Webcam...</div>
+                        <small>Allow browser camera access or click <strong>Start Camera</strong> above.</small>
+                    </div>
+                </div>
+
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 bg-light border rounded-3 px-3 py-2 small">
+                    <span>
+                        <i class="bi bi-activity text-primary me-1"></i>
+                        Scanner Status: <strong id="scannerStatusText">Initializing...</strong>
+                    </span>
+                    <span class="text-muted">Date: <strong>{{ today_date }}</strong></span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Column: Latest Detection & Today's Log -->
+    <div class="col-12 col-lg-5">
+        <div class="card-clean mb-4">
+            <div class="card-header bg-white border-bottom py-3 px-4">
+                <h2 class="h6 fw-bold mb-0">Recognition Result</h2>
+            </div>
+            <div class="card-body p-4">
+                <div id="latestResultBox" class="text-center py-3 text-muted">
+                    <i class="bi bi-person-bounding-box fs-1 d-block mb-2 opacity-50"></i>
+                    <div>Waiting for a face in front of the webcam...</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card-clean">
+            <div class="card-header bg-white border-bottom py-3 px-4 d-flex justify-content-between align-items-center">
+                <div>
+                    <h2 class="h6 fw-bold mb-0">Today's Marked Attendance</h2>
+                    <small class="text-muted">{{ today_date }}</small>
+                </div>
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle" id="todayCountBadge">
+                    {{ today_records|length }} Present
+                </span>
+            </div>
+            <div class="card-body p-0" style="max-height: 310px; overflow-y: auto;">
+                <ul class="list-group list-group-flush" id="todayAttendanceList">
+                    {% if today_records %}
+                        {% for row in today_records %}
+                        <li class="list-group-item d-flex justify-content-between align-items-center px-4 py-3">
+                            <div>
+                                <div class="fw-semibold">{{ row.name }}</div>
+                                <small class="text-muted">ID: {{ row.student_id }}</small>
+                            </div>
+                            <div class="text-end">
+                                <span class="badge bg-success-subtle text-success border border-success-subtle d-block mb-1">{{ row.status }}</span>
+                                <small class="text-muted">{{ row.attendance_time }}</small>
+                            </div>
+                        </li>
+                        {% endfor %}
+                    {% else %}
+                        <li class="list-group-item text-center py-4 text-muted" id="emptyTodayItem">
+                            No students marked present yet today.
+                        </li>
+                    {% endif %}
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/webcam.js') }}"></script>
+<script>
+    window.ATTENDANCE_CONFIG = {
+        recognizeUrl: "{{ url_for('api_attendance_recognize') }}",
+        modelMissing: {{ 'true' if model_missing else 'false' }}
+    };
+</script>
+<script src="{{ url_for('static', filename='js/attendance.js') }}"></script>
+{% endblock %}

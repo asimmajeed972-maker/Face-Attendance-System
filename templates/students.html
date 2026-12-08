@@ -1,0 +1,257 @@
+{% extends "base.html" %}
+
+{% block title %}Registered Students | Face Recognition Attendance{% endblock %}
+{% block page_title %}Registered Students{% endblock %}
+
+{% block content %}
+<div class="card-clean">
+    <div class="card-header bg-white border-bottom py-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <h2 class="h6 fw-bold mb-0">All Registered Students</h2>
+            <small class="text-muted">Total: {{ students|length }} student{{ '' if students|length == 1 else 's' }}</small>
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <div class="input-group input-group-sm" style="width: 240px;">
+                <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                <input type="text" id="studentSearchInput" class="form-control" placeholder="Filter by ID, name, dept...">
+            </div>
+            <a href="{{ url_for('register_page') }}" class="btn btn-primary btn-sm">
+                <i class="bi bi-person-plus-fill me-1"></i> Register New Student
+            </a>
+        </div>
+    </div>
+
+    <div class="card-body p-0">
+        {% if students %}
+        <div class="table-responsive">
+            <table class="table table-hover table-modern mb-0" id="studentsTable">
+                <thead>
+                    <tr>
+                        <th>Student ID</th>
+                        <th>Student Name</th>
+                        <th>Email</th>
+                        <th>Department</th>
+                        <th>Semester</th>
+                        <th>Registration Date</th>
+                        <th class="text-end">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for student in students %}
+                    <tr class="student-row">
+                        <td class="fw-semibold">{{ student.student_id }}</td>
+                        <td>{{ student.name }}</td>
+                        <td>{{ student.email or '-' }}</td>
+                        <td>{{ student.department or '-' }}</td>
+                        <td>{{ student.semester or '-' }}</td>
+                        <td>{{ student.registration_date or '-' }}</td>
+                        <td class="text-end">
+                            <div class="btn-group btn-group-sm" role="group">
+                                <button type="button"
+                                        class="btn btn-outline-primary view-student-btn"
+                                        data-student-id="{{ student.student_id }}"
+                                        title="View Details">
+                                    <i class="bi bi-eye me-1"></i>View
+                                </button>
+                                <button type="button"
+                                        class="btn btn-outline-danger delete-student-btn"
+                                        data-student-id="{{ student.student_id }}"
+                                        data-student-name="{{ student.name }}"
+                                        title="Delete Student">
+                                    <i class="bi bi-trash me-1"></i>Delete
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-5 px-3 text-muted">
+            <i class="bi bi-people fs-1 d-block mb-2 opacity-50"></i>
+            <p class="mb-3">No students are registered yet.</p>
+            <a href="{{ url_for('register_page') }}" class="btn btn-primary btn-sm">
+                <i class="bi bi-person-plus-fill me-1"></i> Register First Student
+            </a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- View Student Modal -->
+<div class="modal fade" id="viewStudentModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-light">
+                <h5 class="modal-title fw-bold">Student Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div id="viewStudentLoading" class="text-center py-3">
+                    <div class="spinner-border text-primary" role="status"></div>
+                </div>
+                <div id="viewStudentContent" class="d-none">
+                    <div class="d-flex align-items-center gap-3 mb-4">
+                        <img id="modalStudentPhoto" src="" alt="Student Face Sample" class="student-avatar d-none">
+                        <div id="modalNoPhoto" class="student-avatar d-flex align-items-center justify-content-center text-muted d-none">
+                            <i class="bi bi-person fs-1"></i>
+                        </div>
+                        <div>
+                            <h5 class="fw-bold mb-1" id="modalStudentName"></h5>
+                            <div class="text-muted small mb-2">ID: <span id="modalStudentId" class="fw-semibold text-dark"></span></div>
+                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
+                                Face Label #<span id="modalFaceLabel"></span>
+                            </span>
+                        </div>
+                    </div>
+
+                    <dl class="row mb-0 small">
+                        <dt class="col-5 text-muted py-1">Email</dt>
+                        <dd class="col-7 py-1" id="modalStudentEmail"></dd>
+
+                        <dt class="col-5 text-muted py-1">Department</dt>
+                        <dd class="col-7 py-1" id="modalStudentDept"></dd>
+
+                        <dt class="col-5 text-muted py-1">Semester</dt>
+                        <dd class="col-7 py-1" id="modalStudentSemester"></dd>
+
+                        <dt class="col-5 text-muted py-1">Registration Date</dt>
+                        <dd class="col-7 py-1" id="modalRegDate"></dd>
+
+                        <dt class="col-5 text-muted py-1">Face Samples Saved</dt>
+                        <dd class="col-7 py-1" id="modalSampleCount"></dd>
+
+                        <dt class="col-5 text-muted py-1">Total Days Present</dt>
+                        <dd class="col-7 py-1" id="modalTotalAttendance"></dd>
+                    </dl>
+                </div>
+                <div id="viewStudentError" class="alert alert-danger d-none mb-0"></div>
+            </div>
+            <div class="modal-footer bg-light">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteStudentModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-danger-subtle text-danger">
+                <h5 class="modal-title fw-bold">
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i>Confirm Student Deletion
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="deleteStudentForm" method="POST" action="">
+                <div class="modal-body p-4">
+                    <p class="mb-2">
+                        Are you sure you want to delete <strong id="deleteStudentName"></strong>
+                        (ID: <strong id="deleteStudentId"></strong>)?
+                    </p>
+                    <p class="small text-muted mb-0">
+                        This permanently removes the student record, their captured face samples, and their attendance history, then updates the LBPH face model.
+                    </p>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger btn-sm">
+                        <i class="bi bi-trash me-1"></i>Delete Student
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    (function () {
+        const searchInput = document.getElementById("studentSearchInput");
+        if (searchInput) {
+            searchInput.addEventListener("input", function () {
+                const term = this.value.trim().toLowerCase();
+                document.querySelectorAll("#studentsTable tbody tr.student-row").forEach((row) => {
+                    const text = row.textContent.toLowerCase();
+                    row.style.display = text.includes(term) ? "" : "none";
+                });
+            });
+        }
+
+        const viewModalEl = document.getElementById("viewStudentModal");
+        const viewModal = new bootstrap.Modal(viewModalEl);
+        const loadingEl = document.getElementById("viewStudentLoading");
+        const contentEl = document.getElementById("viewStudentContent");
+        const errorEl = document.getElementById("viewStudentError");
+
+        document.querySelectorAll(".view-student-btn").forEach((btn) => {
+            btn.addEventListener("click", async function () {
+                const studentId = this.dataset.studentId;
+                loadingEl.classList.remove("d-none");
+                contentEl.classList.add("d-none");
+                errorEl.classList.add("d-none");
+                viewModal.show();
+
+                try {
+                    const res = await fetch(`/api/students/${encodeURIComponent(studentId)}`);
+                    const data = await res.json();
+                    loadingEl.classList.add("d-none");
+
+                    if (!res.ok || !data.ok) {
+                        errorEl.textContent = data.message || "Could not load student details.";
+                        errorEl.classList.remove("d-none");
+                        return;
+                    }
+
+                    const s = data.student;
+                    document.getElementById("modalStudentName").textContent = s.name;
+                    document.getElementById("modalStudentId").textContent = s.student_id;
+                    document.getElementById("modalFaceLabel").textContent = s.face_label;
+                    document.getElementById("modalStudentEmail").textContent = s.email || "-";
+                    document.getElementById("modalStudentDept").textContent = s.department || "-";
+                    document.getElementById("modalStudentSemester").textContent = s.semester || "-";
+                    document.getElementById("modalRegDate").textContent = s.registration_date || "-";
+                    document.getElementById("modalSampleCount").textContent = `${s.sample_count} images`;
+                    document.getElementById("modalTotalAttendance").textContent = `${s.total_attendance} day(s)`;
+
+                    const photoEl = document.getElementById("modalStudentPhoto");
+                    const noPhotoEl = document.getElementById("modalNoPhoto");
+                    if (s.has_photo) {
+                        photoEl.src = `/students/${encodeURIComponent(s.student_id)}/photo?t=${Date.now()}`;
+                        photoEl.classList.remove("d-none");
+                        noPhotoEl.classList.add("d-none");
+                    } else {
+                        photoEl.classList.add("d-none");
+                        noPhotoEl.classList.remove("d-none");
+                    }
+
+                    contentEl.classList.remove("d-none");
+                } catch (err) {
+                    loadingEl.classList.add("d-none");
+                    errorEl.textContent = "Network error while loading student details.";
+                    errorEl.classList.remove("d-none");
+                }
+            });
+        });
+
+        const deleteModalEl = document.getElementById("deleteStudentModal");
+        const deleteModal = new bootstrap.Modal(deleteModalEl);
+        const deleteForm = document.getElementById("deleteStudentForm");
+
+        document.querySelectorAll(".delete-student-btn").forEach((btn) => {
+            btn.addEventListener("click", function () {
+                const studentId = this.dataset.studentId;
+                const studentName = this.dataset.studentName;
+                document.getElementById("deleteStudentName").textContent = studentName;
+                document.getElementById("deleteStudentId").textContent = studentId;
+                deleteForm.action = `/students/${encodeURIComponent(studentId)}/delete`;
+                deleteModal.show();
+            });
+        });
+    })();
+</script>
+{% endblock %}
